@@ -1,4 +1,11 @@
-@import "tailwindcss";
+/* Tailwind v4 normally emits utilities inside @layer, where they lose to the
+   UNLAYERED global CSS that azeriand-library ships (h1-h6 { font-size/weight: inherit },
+   a { color }, and its own utility subset such as .flex-col). Importing the
+   utilities WITHOUT a layer lets them win by specificity/order like normal classes. */
+@layer theme, base, components;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
 
 :root {
   --background: #FFEFDC;
@@ -13,24 +20,58 @@
   --color-orange-500: #F5CF9F;
   --color-orange-800: #f59e31;
 
-  /* Softer, on-palette text variants of the brand accents. These raise legibility
-     toward WCAG AA-large (~3:1) for the large/bold accent text (section headings,
-     titles, name) while keeping the warm identity. The brand accents above are
-     kept for fills/borders; these tones are used ONLY for accent-colored TEXT. */
-  --text-blue: #1785B0;
-  --text-orange: #B5720F;
-  --text-purple: #7360C4;
+  /* On-palette text variants of the brand accents, darkened to >= 4.5:1 (WCAG AA)
+     on their own pastel card fills (measured with axe). The brand accents above
+     are kept for fills/borders; these tones are used ONLY for accent-colored TEXT. */
+  --text-blue: #0E6B91;
+  --text-orange: #7A4A00;
+  --text-purple: #5842AA;
   --text-red: #D13634;
+  /* Red text for small sizes (>= 4.5:1 on the pink card); --text-red stays for display-size names. */
+  --text-red-aa: #A51D1B;
   /* Secondary role text on the red identity card: deep wine, same red family as
      the name but darker/muted so it reads as secondary and stays legible. */
   --text-role: #8C2F2C;
+
+  /* Neutral text tokens. --text-strong replaces the scattered inline
+     `color: black`; --text-muted is for secondary copy (>= 7:1 on the pastel
+     card fills). --on-accent is the label color for filled accent buttons:
+     white on the bright brand fills (#17a7ee, #9b8ce9, #f59e31) is below 4.5:1,
+     near-black keeps the same fills and passes AA. */
+  --text-strong: #000000;
+  --text-muted: #3f3a36;
+  --on-accent: #111111;
+
+  /* Keyboard focus ring: the identity red, darkened enough to hold 3:1 against
+     the cream background and every pastel card fill. */
+  --focus: #D13634;
+
+  /* Spacing scale (4pt base). Tailwind's gap-1/2/3/4/6/8 map to these; the
+     tokens exist so custom CSS and inline values stay on the same scale. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Radii: rounded-xl for cards/sections, rounded-lg for nested surfaces
+     and media, rounded-md for chips. */
+  --radius-card: 0.75rem;
+  --radius-inner: 0.5rem;
+  --radius-chip: 0.375rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #ffefdc;
-    --foreground: #171717;
-  }
+/* The library also sets a { color: #646cff; font-weight: 500 } and a:hover { color }.
+   Links inherit from their context instead. */
+a,
+a:hover {
+  color: inherit;
+}
+/* Not on :hover: a:hover has higher specificity than utilities like font-bold,
+   so inheriting the weight there made bold links turn regular (and shrink) on hover. */
+a {
+  font-weight: inherit;
 }
 
 body {
@@ -38,20 +79,24 @@ body {
      via Tailwind); only the content region scrolls. Override just the dark
      background that azeriand-library ships on the body. */
   background: var(--background);
+  color: var(--text-strong);
   font-family: Arial, Helvetica, sans-serif;
 }
 
+.text-strong { color: var(--text-strong); }
+.text-muted { color: var(--text-muted); }
+
 .card {
-  border-radius: 0.75rem; /* equivalente a rounded-xl */
-  transition: 
-    transform 0.2s ease-in-out, 
-    box-shadow 0.2s ease-in-out, 
-    background-color 0.2s ease-in-out; /* transición suave */
+  border-radius: var(--radius-card);
+  transition:
+    transform 0.2s ease-in-out,
+    box-shadow 0.2s ease-in-out,
+    background-color 0.2s ease-in-out;
 }
 
 .card:hover {
-  transform: translateY(-0.10rem); /* equivalente a -translate-y-1 */
-  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.1), 0 2px 3px rgba(0,0,0,0.05); /* shadow-lg aproximado */
+  transform: translateY(-0.10rem);
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.1), 0 2px 3px rgba(0,0,0,0.05);
 }
 
 /* Respect users who prefer reduced motion: keep the shadow feedback but drop
@@ -65,14 +110,92 @@ body {
   }
 }
 
-.card.click:focus {
-  border: 2px solid #ffefdc;
-  background-color: rgba(255, 239, 220, 0.1);
+/* One visible focus style for every interactive element (links, buttons,
+   inputs, summary). :focus-visible keeps it keyboard-only. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
-/* Clear, visible keyboard focus for the responsive navigation controls.
-   Uses :focus-visible so it only shows for keyboard users, not mouse clicks. */
-.nav-focusable:focus-visible {
-  outline: 3px solid #f54c4a;
-  outline-offset: 2px;
+/* Buttons change colour on hover, never size or position: no lift and no shadow
+   (the lift stays for content cards such as projects and articles). */
+button.card:hover,
+a.card:hover,
+.hoverable:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Filled buttons: hover darkens the fill slightly (the library lightens it, which is
+   hard to see on pastel fills). */
+.card.mate.hoverable:hover {
+  background-color: color-mix(in oklch, var(--glass-color), black 10%);
+}
+
+/* Buttons (library Button, LinkButton, icon buttons) draw the ring INSIDE their
+   box, so focusing one never makes it look bigger or shifts its neighbours. */
+button:focus-visible,
+.hoverable:focus-visible,
+a.card:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+/* The library sets button:focus { outline: revert }, which shows the browser's
+   default ring on mouse clicks. Only keyboard focus gets a ring. */
+button:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Scrollbars stay hidden until the user scrolls (see ScrollRegion). */
+.scroll-region {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.scroll-region[data-scrolling="true"] {
+  scrollbar-color: rgba(0, 0, 0, 0.35) transparent;
+}
+.scroll-hidden {
+  scrollbar-width: none;
+}
+.scroll-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+/* Disabled controls from the library only change cursor; make the state visible. */
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Current page in the navigation. */
+a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+/* Skip link: visible only when focused. */
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-inner);
+  background: var(--text-strong);
+  color: #fff;
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+/* Cards whose whole surface is one link: the heading link stretches over the card. */
+.stretched-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
