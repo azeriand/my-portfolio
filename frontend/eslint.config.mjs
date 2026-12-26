@@ -15,6 +15,11 @@ const eslintConfig = defineConfig([
     // Node build scripts (CommonJS, run with `node`).
     "scripts/**",
   ]),
+  {
+    // The site is a static export with `images.unoptimized`, so next/image would add
+    // nothing over <img>. Images carry explicit width/height (or aspect-ratio) instead.
+    rules: { "@next/next/no-img-element": "off" },
+  },
 ]);
 
 export default eslintConfig;

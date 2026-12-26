@@ -1,5 +1,5 @@
 .prose{
-  color: var(--tw-prose-body);
+  color: var(--text-strong);
   max-width: 65ch;
 }
 

@@ -1,114 +1,94 @@
 'use client'
-
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Card, Button, Avatar } from 'azeriand-library';
-import { TbRadar2 } from "react-icons/tb";
-import { FaEnvelope } from "react-icons/fa";
-import { FaLinkedinIn } from "react-icons/fa";
-import { FaGithub } from "react-icons/fa";
-import { FaArrowUpRightFromSquare } from "react-icons/fa6";
-import { FaBars } from "react-icons/fa6";
-import { FaXmark } from "react-icons/fa6";
+import { usePathname } from 'next/navigation';
+import { Card } from 'azeriand-library';
+import AvatarImage from './avatarImage';
+import { FaEnvelope, FaBars, FaXmark } from 'react-icons/fa6';
+import { mailto, navItems, site } from '../../data/site';
+import ContactLinks from './contactLinks';
+import LinkButton from './linkButton';
+
+const FOCUSABLE = 'a[href], button:not([disabled])';
+// Skip anything hidden by a breakpoint (display: none has no offsetParent).
+const visibleFocusables = (root: HTMLElement | null) =>
+  Array.from(root?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter((el) => el.offsetParent !== null);
+const iconButton = 'card flex items-center justify-center h-11 w-11 rounded-xl hover:bg-black/10 transition-colors';
+const iconButtonStyle = { color: 'var(--text-strong)' };
 
 /**
- * Compact top navigation for tablet/mobile (<1024px).
- * The full identity sidebar remains the desktop experience; this component
- * only changes how the SAME navigation/actions are presented on small screens.
- * It does not introduce new destinations, copy or routes.
+ * Compact top navigation below lg (the sidebar takes over the identity from md). Same destinations as the desktop
+ * topbar. The drawer is a modal dialog: focus moves in, Tab is trapped, Escape
+ * closes it and focus returns to the menu button.
  */
 export default function MobileNav() {
-  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  // The drawer is open for the path it was opened on, so it closes by itself on navigation.
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === pathname;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
 
-  const openResume = () => { window.open("/resume_andrea_romera_costa.pdf", "_blank", "noopener,noreferrer"); };
-  const myLibraryLink = () => { window.open('https://library.andrearc.com/', "_blank", "noopener,noreferrer"); };
-  const githubProfile = () => { window.open('https://github.com/azeriand', "_blank", "noopener,noreferrer"); };
-  const linkedinProfile = () => { window.open('https://www.linkedin.com/in/a-romera-costa/', "_blank", "noopener,noreferrer"); };
-  const mailTo = 'mailto:a.romeracosta@gmail.com';
+  const close = () => setOpenAt(null);
+  const closeAndFocusButton = () => {
+    setOpenAt(null);
+    menuButtonRef.current?.focus();
+  };
 
-  // Close on Escape and return focus to the menu button.
   useEffect(() => {
     if (!open) return;
+    visibleFocusables(drawerRef.current)[0]?.focus();
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setOpen(false);
-        menuButtonRef.current?.focus();
+        closeAndFocusButton();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = visibleFocusables(drawerRef.current);
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  // Move focus into the drawer when it opens.
-  useEffect(() => {
-    if (open) {
-      const firstLink = drawerRef.current?.querySelector<HTMLElement>('a, button');
-      firstLink?.focus();
-    }
-  }, [open]);
-
-  const closeAnd = (fn?: () => void) => () => {
-    setOpen(false);
-    fn?.();
-  };
-
-  const closeAndFocusButton = () => {
-    setOpen(false);
-    menuButtonRef.current?.focus();
-  };
-
   return (
     <div>
       <Card appearance='mate' noPadding color='red' intensity={200} className='flex items-center justify-between gap-x-3 py-2 px-4 rounded-xl'>
-        <Link href='/' className='flex items-center gap-x-3 min-w-0' aria-label='Andrea Romera - home'>
-          <Avatar src="/azeriand.jpg" className='card shrink-0'/>
-          <span className='flex flex-col min-w-0'>
-            <span className='font-bold truncate' style={{ color: 'var(--text-red)' }}>Andrea Romera</span>
-            <span className='text-xs truncate' style={{ color: 'black' }}>Frontend Developer</span>
-          </span>
+        <Link href='/' className='flex items-center min-w-0' aria-label={`${site.name} - home`}>
+          <AvatarImage src='/avatar.jpg'/>
         </Link>
         <div className='flex items-center gap-x-2 shrink-0'>
-          <Link
-            href={mailTo}
-            aria-label='Send email'
-            className='nav-focusable card click flex items-center justify-center h-11 w-11 rounded-xl'
-            style={{ color: 'black' }}
-          >
-            <FaEnvelope size={20}/>
+          <Link href={mailto} aria-label='Send email' className={`${iconButton} md:hidden`} style={iconButtonStyle}>
+            <FaEnvelope size={20} aria-hidden='true'/>
           </Link>
           <button
             ref={menuButtonRef}
             type='button'
-            onClick={() => setOpen(v => !v)}
+            onClick={() => setOpenAt(open ? null : pathname)}
             aria-expanded={open}
             aria-controls='mobile-nav-drawer'
             aria-label={open ? 'Close menu' : 'Open menu'}
-            className='nav-focusable card click flex items-center justify-center h-11 w-11 rounded-xl'
-            style={{ color: 'black' }}
+            className={iconButton}
+            style={iconButtonStyle}
           >
-            {open ? <FaXmark size={22}/> : <FaBars size={22}/>}
+            {open ? <FaXmark size={22} aria-hidden='true'/> : <FaBars size={22} aria-hidden='true'/>}
           </button>
         </div>
       </Card>
-
-      {/* Availability shown while the navbar is collapsed (this component only
-          renders below md), replacing the full identity card. */}
-      <div className='mt-2 flex p-2 text-sm text-black font-bold justify-center items-center gap-x-2 bg-green-100 border! border-green-200! rounded-lg'>
-        <TbRadar2 size={18} className='shrink-0'/>
-        <span>Available for new projects</span>
-      </div>
-
       {open && (
         <>
-          {/* Backdrop */}
-          <div
-            className='fixed inset-0 z-40 bg-black/30'
-            onClick={() => setOpen(false)}
-            aria-hidden='true'
-          />
-          {/* Drawer */}
+          {/* Backdrop: pointer-only, keyboard users close with Escape or the close button. */}
+          <div className='fixed inset-0 z-40 bg-black/30' onClick={close} aria-hidden='true'/>
           <div
             id='mobile-nav-drawer'
             ref={drawerRef}
@@ -119,39 +99,22 @@ export default function MobileNav() {
             style={{ background: 'var(--background)' }}
           >
             <div className='flex justify-end mb-4'>
-              <button
-                type='button'
-                onClick={closeAndFocusButton}
-                aria-label='Close menu'
-                className='nav-focusable card click flex items-center justify-center h-11 w-11 rounded-xl'
-                style={{ color: 'black' }}
-              >
-                <FaXmark size={22}/>
+              <button type='button' onClick={closeAndFocusButton} aria-label='Close menu' className={iconButton} style={iconButtonStyle}>
+                <FaXmark size={22} aria-hidden='true'/>
               </button>
             </div>
-
-            <nav className='flex flex-col gap-y-2' aria-label='Primary'>
-              <Link href='/projects' onClick={() => setOpen(false)}>
-                <Button appearance='ghost' color='red' intensity={600} label='Projects' className='w-full justify-start' style={{ color: 'black' }}/>
-              </Link>
-              <Link href='/articles' onClick={() => setOpen(false)}>
-                <Button appearance='ghost' color='red' intensity={600} label='Articles' className='w-full justify-start' style={{ color: 'black' }}/>
-              </Link>
-              <Button appearance='ghost' color='red' intensity={600} label='Library' icon={<FaArrowUpRightFromSquare/>} className='w-full justify-start' style={{ color: 'black' }} onClick={closeAnd(myLibraryLink)}/>
-              <Button appearance='ghost' color='red' intensity={600} label='Resume' icon={<FaArrowUpRightFromSquare/>} className='w-full justify-start' style={{ color: 'black' }} onClick={closeAnd(openResume)}/>
+            <nav aria-label='Primary'>
+              <ul className='flex flex-col gap-y-2'>
+                {navItems.map(({ label, href }) => (
+                  <li key={href}>
+                    <LinkButton href={href} label={label} appearance='ghost' color='red' intensity={600} className='w-full justify-start' current={pathname === href || pathname.startsWith(`${href}/`)}/>
+                  </li>
+                ))}
+              </ul>
             </nav>
-
-            <div className='mt-4 flex p-2 text-sm text-black font-bold justify-center items-center gap-x-2 bg-green-100 border! border-green-200! rounded-lg'>
-              <TbRadar2 size={18}/>
-              <p>Available for new projects</p>
-            </div>
-
-            <div className='mt-4 flex gap-x-3 justify-center'>
-              <Link href={mailTo} onClick={() => setOpen(false)} aria-label='Send email'>
-                <Button appearance='ghost' color='red' intensity={600} icon={<FaEnvelope size={20}/>} style={{ color: 'black' }} aria-label='Send email'/>
-              </Link>
-              <Button appearance='ghost' color='red' intensity={600} icon={<FaLinkedinIn size={20}/>} style={{ color: 'black' }} aria-label='LinkedIn profile' onClick={closeAnd(linkedinProfile)}/>
-              <Button appearance='ghost' color='red' intensity={600} icon={<FaGithub size={20}/>} style={{ color: 'black' }} aria-label='GitHub profile' onClick={closeAnd(githubProfile)}/>
+            {/* From md the sidebar already shows the contact links. */}
+            <div className='mt-4 md:hidden'>
+              <ContactLinks/>
             </div>
           </div>
         </>
